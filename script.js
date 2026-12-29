@@ -60,6 +60,16 @@
   let midMountainOffset = 0;
   let hillOffset = 0;
   let treeOffset = 0;
+  let routeOffset = 0;
+
+  const routeCheckpoints = [
+    { x: 0, y: 240, label: "North Ridge", reached: false },
+    { x: 240, y: 150, label: "Cloud Pass", reached: false },
+    { x: 480, y: 290, label: "Valley Bend", reached: false },
+    { x: 720, y: 170, label: "Sunlit Peak", reached: false },
+    { x: 960, y: 250, label: "South Haven", reached: false },
+  ];
+  const ROUTE_SPAN = 960;
 
   const flockOffsets = [
     { dx: -38, dy: -26, scale: 0.78, phaseOffset: 0.25 },
@@ -103,6 +113,11 @@
       member.y = bird.y + member.dy;
       member.vy = 0;
       member.wingPhase = member.phaseOffset;
+    }
+
+    routeOffset = 0;
+    for (const cp of routeCheckpoints) {
+      cp.reached = false;
     }
 
     distance = 0;
@@ -173,12 +188,31 @@
     });
   }
 
+  function getRouteYAt(screenX) {
+    const worldX = (screenX + routeOffset) % ROUTE_SPAN;
+    for (let i = 0; i < routeCheckpoints.length - 1; i++) {
+      const p0 = routeCheckpoints[i];
+      const p1 = routeCheckpoints[i + 1];
+      if (worldX >= p0.x && worldX <= p1.x) {
+        const t = (worldX - p0.x) / (p1.x - p0.x);
+        // Smooth cosine interpolation matching the curved path
+        const smoothT = (1 - Math.cos(t * Math.PI)) * 0.5;
+        return p0.y + (p1.y - p0.y) * smoothT;
+      }
+    }
+    return routeCheckpoints[0].y;
+  }
+
   function updateFlock(dt, flapSpeed) {
     for (const member of flock) {
       const targetX = Math.max(20, bird.x + member.dx);
+      const routeY = getRouteYAt(targetX);
+      const formationY = bird.y + member.dy;
+      // Blend formation with the curved migration route
+      const blendedY = formationY * 0.65 + (routeY + member.dy * 0.5) * 0.35;
       const targetY = Math.max(
         20,
-        Math.min(HEIGHT - GROUND_HEIGHT - 16, bird.y + member.dy)
+        Math.min(HEIGHT - GROUND_HEIGHT - 16, blendedY)
       );
 
       const prevY = member.y;
@@ -200,6 +234,7 @@
     midMountainOffset = (midMountainOffset + scrollSpeed * 0.24 * dt) % WIDTH;
     hillOffset = (hillOffset + scrollSpeed * 0.42 * dt) % WIDTH;
     treeOffset = (treeOffset + scrollSpeed * 0.65 * dt) % 120;
+    routeOffset = (routeOffset + scrollSpeed * 0.5 * dt) % ROUTE_SPAN;
 
     for (const cloud of clouds) {
       cloud.x -= cloud.speed * dt;
@@ -269,6 +304,16 @@
     }
 
     updateFlock(dt, flapSpeed);
+
+    // Check migration route checkpoints
+    for (let tile = 0; tile < 2; tile++) {
+      for (const cp of routeCheckpoints) {
+        const screenX = tile * ROUTE_SPAN + cp.x - routeOffset;
+        if (Math.hypot(bird.x - screenX, bird.y - cp.y) < 36) {
+          cp.reached = true;
+        }
+      }
+    }
 
     if (bird.stamina <= 0) {
       endGame("You ran out of stamina!");
@@ -593,11 +638,55 @@
     drawBirdShape(bird.x, bird.y, bird.vy, bird.wingPhase, 1, "#f59e0b");
   }
 
+  function drawMigrationRoute() {
+    ctx.save();
+    // Curved dashed route path
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.55)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    for (let x = 0; x <= WIDTH; x += 12) {
+      const y = getRouteYAt(x);
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Checkpoints along the route
+    for (let tile = 0; tile < 2; tile++) {
+      for (const cp of routeCheckpoints) {
+        const screenX = tile * ROUTE_SPAN + cp.x - routeOffset;
+        if (screenX < -40 || screenX > WIDTH + 40) continue;
+
+        ctx.fillStyle = cp.reached
+          ? "rgba(34, 197, 94, 0.85)"
+          : "rgba(253, 224, 71, 0.8)";
+        ctx.beginPath();
+        ctx.arc(screenX, cp.y, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(screenX, cp.y, 13, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+        ctx.font = "600 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(cp.label, screenX, cp.y - 18);
+      }
+    }
+    ctx.restore();
+  }
+
   function render() {
     drawSky();
     drawClouds();
     drawDistantLandscapes();
     drawTrees();
+    drawMigrationRoute();
     drawObstacles();
     drawCollectibles();
     drawGround();
