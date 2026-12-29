@@ -222,21 +222,23 @@
   }
 
   function updateFlock(dt, flapSpeed) {
+    const minX = bird.radius + 4;
+    const maxX = WIDTH - bird.radius - 4;
+    const minY = bird.radius + 4;
+    const maxY = HEIGHT - GROUND_HEIGHT - bird.radius - 2;
+
     for (const member of flock) {
-      const targetX = Math.max(20, bird.x + member.dx);
+      const targetX = Math.max(minX, Math.min(maxX, bird.x + member.dx));
       const routeY = getRouteYAt(targetX);
       const formationY = bird.y + member.dy;
       // Blend formation with the curved migration route
       const blendedY = formationY * 0.65 + (routeY + member.dy * 0.5) * 0.35;
-      const targetY = Math.max(
-        20,
-        Math.min(HEIGHT - GROUND_HEIGHT - 16, blendedY)
-      );
+      const targetY = Math.max(minY, Math.min(maxY, blendedY));
 
       const prevY = member.y;
       const followRate = Math.min(1, 6.5 * dt);
-      member.x += (targetX - member.x) * followRate;
-      member.y += (targetY - member.y) * followRate;
+      member.x = Math.max(minX, Math.min(maxX, member.x + (targetX - member.x) * followRate));
+      member.y = Math.max(minY, Math.min(maxY, member.y + (targetY - member.y) * followRate));
       member.vy = (member.y - prevY) / Math.max(dt, 0.001);
       member.wingPhase = bird.wingPhase + member.phaseOffset;
     }
@@ -264,8 +266,10 @@
 
     if (gameState !== STATE.PLAYING) return;
 
-    // Progress distance and difficulty
-    distance += (scrollSpeed * dt) / 25;
+    // Progress distance and difficulty (bonus when guiding flock along the migration route)
+    const onRoute = Math.abs(bird.y - getRouteYAt(bird.x)) < 38;
+    const routeMultiplier = onRoute ? 1.5 : 1;
+    distance += ((scrollSpeed * dt) / 25) * routeMultiplier;
     scrollSpeed = Math.min(380, 220 + distance * 0.35);
 
     // Smooth keyboard & touch steering
@@ -296,8 +300,9 @@
     const flapSpeed = bird.vy < 0 || pointer.active || keys.up ? 18 : 9;
     bird.wingPhase += dt * flapSpeed;
 
-    // Passive stamina drain
-    bird.stamina = Math.max(0, bird.stamina - 3.2 * dt);
+    // Passive stamina drain (reduced when flying on the migration route)
+    const drainRate = onRoute ? 1.8 : 3.2;
+    bird.stamina = Math.max(0, bird.stamina - drainRate * dt);
 
     // Keep the bird inside the game screen
     const minX = bird.radius + 6;
@@ -691,6 +696,16 @@
   }
 
   function drawBird() {
+    const onRoute = gameState === STATE.PLAYING && Math.abs(bird.y - getRouteYAt(bird.x)) < 38;
+    if (onRoute) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.7)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(bird.x, bird.y, bird.radius + 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     drawBirdShape(bird.x, bird.y, bird.vy, bird.wingPhase, 1, "#f59e0b");
   }
 
