@@ -110,6 +110,7 @@
   let spawnTimer = 0;
   let collectibleTimer = 0;
   let safeZoneTimer = 4.5;
+  let windZoneTimer = 3.2;
   let farMountainOffset = 0;
   let midMountainOffset = 0;
   let hillOffset = 0;
@@ -150,6 +151,7 @@
   const obstacles = [];
   const collectibles = [];
   const safeZones = [];
+  const windZones = [];
   const floatingTexts = [];
   const clouds = Array.from({ length: 7 }, (_, i) => ({
     x: (WIDTH / 7) * i + Math.random() * 60,
@@ -304,6 +306,27 @@
     });
   }
 
+  function spawnWindZone() {
+    const types = [
+      { label: "↑ UPDRAFT", forceX: 0, forceY: -420 },
+      { label: "↓ DOWNDRAFT", forceX: 0, forceY: 420 },
+      { label: "← HEADWIND", forceX: -340, forceY: 0 },
+      { label: "→ TAILWIND", forceX: 340, forceY: 0 },
+    ];
+    const chosen = types[Math.floor(Math.random() * types.length)];
+    const height = 150;
+    const y = 50 + Math.random() * (HEIGHT - GROUND_HEIGHT - height - 30);
+    windZones.push({
+      x: WIDTH + 60,
+      y,
+      width: 130,
+      height,
+      label: chosen.label,
+      forceX: chosen.forceX,
+      forceY: chosen.forceY,
+    });
+  }
+
   function getRouteYAt(screenX) {
     const worldX = (screenX + routeOffset) % ROUTE_SPAN;
     for (let i = 0; i < routeCheckpoints.length - 1; i++) {
@@ -423,6 +446,15 @@
     }
 
     bird.vx += (targetVx - bird.vx) * Math.min(1, 10 * dt);
+
+    // Apply wind zone forces (player can counter-steer with keyboard or touch)
+    for (const wz of windZones) {
+      if (circleRectCollide(bird.x, bird.y, bird.radius, wz.x, wz.y, wz.width, wz.height)) {
+        bird.vx += wz.forceX * dt;
+        bird.vy += wz.forceY * dt;
+      }
+    }
+
     bird.x += bird.vx * dt;
     bird.y += bird.vy * dt;
 
@@ -489,6 +521,21 @@
     if (safeZoneTimer <= 0) {
       spawnSafeZone();
       safeZoneTimer = 6.5 + Math.random() * 3.5;
+    }
+
+    windZoneTimer -= dt;
+    if (windZoneTimer <= 0) {
+      spawnWindZone();
+      windZoneTimer = 5.0 + Math.random() * 3.0;
+    }
+
+    // Update wind zones
+    for (let i = windZones.length - 1; i >= 0; i--) {
+      const wz = windZones[i];
+      wz.x -= scrollSpeed * dt;
+      if (wz.x + wz.width < -20) {
+        windZones.splice(i, 1);
+      }
     }
 
     // Update safe migration zones
@@ -974,6 +1021,27 @@
     ctx.restore();
   }
 
+  function drawWindZones() {
+    for (const wz of windZones) {
+      ctx.save();
+      ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.7)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.roundRect(wz.x, wz.y, wz.width, wz.height, 14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "rgba(224, 242, 254, 0.95)";
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(wz.label, wz.x + wz.width / 2, wz.y + 20);
+      ctx.restore();
+    }
+  }
+
   function drawSafeZones() {
     for (const zone of safeZones) {
       ctx.save();
@@ -1033,6 +1101,7 @@
     drawTrees();
     drawStormRain();
     drawMigrationRoute();
+    drawWindZones();
     drawSafeZones();
     drawObstacles();
     drawCollectibles();
