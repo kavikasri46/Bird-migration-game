@@ -41,15 +41,19 @@
   let scrollSpeed = 220;
   let spawnTimer = 0;
   let collectibleTimer = 0;
-  let bgOffset = 0;
+  let farMountainOffset = 0;
+  let midMountainOffset = 0;
+  let hillOffset = 0;
+  let treeOffset = 0;
 
   const obstacles = [];
   const collectibles = [];
-  const clouds = Array.from({ length: 6 }, (_, i) => ({
-    x: (WIDTH / 6) * i + Math.random() * 60,
-    y: 50 + Math.random() * 180,
-    scale: 0.7 + Math.random() * 0.6,
-    speed: 25 + Math.random() * 25,
+  const clouds = Array.from({ length: 7 }, (_, i) => ({
+    x: (WIDTH / 7) * i + Math.random() * 60,
+    y: 45 + Math.random() * 170,
+    scale: 0.65 + Math.random() * 0.65,
+    speed: 18 + Math.random() * 24,
+    opacity: 0.55 + Math.random() * 0.3,
   }));
 
   function resetGame() {
@@ -131,13 +135,16 @@
   }
 
   function update(dt) {
-    bgOffset = (bgOffset + scrollSpeed * 0.35 * dt) % WIDTH;
+    farMountainOffset = (farMountainOffset + scrollSpeed * 0.12 * dt) % WIDTH;
+    midMountainOffset = (midMountainOffset + scrollSpeed * 0.24 * dt) % WIDTH;
+    hillOffset = (hillOffset + scrollSpeed * 0.42 * dt) % WIDTH;
+    treeOffset = (treeOffset + scrollSpeed * 0.65 * dt) % 120;
 
     for (const cloud of clouds) {
       cloud.x -= cloud.speed * dt;
-      if (cloud.x < -120) {
-        cloud.x = WIDTH + 120;
-        cloud.y = 40 + Math.random() * 190;
+      if (cloud.x < -140) {
+        cloud.x = WIDTH + 140;
+        cloud.y = 40 + Math.random() * 175;
       }
     }
 
@@ -230,29 +237,125 @@
 
   function drawSky() {
     const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    grad.addColorStop(0, "#0284c7");
-    grad.addColorStop(0.65, "#7dd3fc");
-    grad.addColorStop(1, "#bae6fd");
+    grad.addColorStop(0, "#0369a1");
+    grad.addColorStop(0.45, "#38bdf8");
+    grad.addColorStop(0.8, "#bae6fd");
+    grad.addColorStop(1, "#fef3c7");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    // Sun
-    ctx.fillStyle = "rgba(253, 224, 71, 0.9)";
+    // Sun with atmospheric glow
+    const sunX = WIDTH - 120;
+    const sunY = 92;
+    const glow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 95);
+    glow.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+    glow.addColorStop(0.35, "rgba(253, 224, 71, 0.35)");
+    glow.addColorStop(1, "rgba(253, 224, 71, 0)");
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(WIDTH - 110, 90, 36, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, 95, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 32, 0, Math.PI * 2);
     ctx.fill();
   }
 
+  function drawMountainRange(offset, baseY, peaks, fillColor, highlightColor) {
+    for (let tile = 0; tile < 2; tile++) {
+      const startX = tile * WIDTH - offset;
+      ctx.fillStyle = fillColor;
+      ctx.beginPath();
+      ctx.moveTo(startX, HEIGHT - GROUND_HEIGHT);
+      for (const [px, py] of peaks) {
+        ctx.lineTo(startX + px * WIDTH, baseY - py);
+      }
+      ctx.lineTo(startX + WIDTH, HEIGHT - GROUND_HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+
+      if (highlightColor) {
+        ctx.fillStyle = highlightColor;
+        for (let i = 1; i < peaks.length - 1; i += 2) {
+          const [px, py] = peaks[i];
+          const peakX = startX + px * WIDTH;
+          const peakY = baseY - py;
+          ctx.beginPath();
+          ctx.moveTo(peakX, peakY);
+          ctx.lineTo(peakX - 18, peakY + 26);
+          ctx.lineTo(peakX + 4, peakY + 20);
+          ctx.lineTo(peakX + 18, peakY + 28);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  function drawDistantLandscapes() {
+    const farPeaks = [
+      [0, 55], [0.14, 125], [0.28, 80], [0.45, 155],
+      [0.62, 95], [0.78, 140], [0.92, 75], [1, 55],
+    ];
+    drawMountainRange(farMountainOffset, HEIGHT - GROUND_HEIGHT, farPeaks, "#7da2c8", null);
+
+    const midPeaks = [
+      [0, 35], [0.12, 95], [0.26, 55], [0.4, 118],
+      [0.56, 65], [0.72, 105], [0.88, 50], [1, 35],
+    ];
+    drawMountainRange(midMountainOffset, HEIGHT - GROUND_HEIGHT, midPeaks, "#52799e", "rgba(241, 245, 249, 0.55)");
+
+    // Rolling distant hills
+    for (let tile = 0; tile < 2; tile++) {
+      const startX = tile * WIDTH - hillOffset;
+      ctx.fillStyle = "#2f855a";
+      ctx.beginPath();
+      ctx.moveTo(startX, HEIGHT - GROUND_HEIGHT);
+      ctx.quadraticCurveTo(startX + WIDTH * 0.25, HEIGHT - GROUND_HEIGHT - 55, startX + WIDTH * 0.5, HEIGHT - GROUND_HEIGHT - 18);
+      ctx.quadraticCurveTo(startX + WIDTH * 0.75, HEIGHT - GROUND_HEIGHT - 60, startX + WIDTH, HEIGHT - GROUND_HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function drawTrees() {
+    const baseY = HEIGHT - GROUND_HEIGHT;
+    for (let x = -treeOffset; x < WIDTH + 120; x += 120) {
+      // Pine tree
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(x + 16, baseY - 18, 6, 18);
+
+      ctx.fillStyle = "#166534";
+      ctx.beginPath();
+      ctx.moveTo(x + 19, baseY - 56);
+      ctx.lineTo(x + 2, baseY - 18);
+      ctx.lineTo(x + 36, baseY - 18);
+      ctx.closePath();
+      ctx.fill();
+
+      // Deciduous tree
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(x + 74, baseY - 16, 6, 16);
+
+      ctx.fillStyle = "#15803d";
+      ctx.beginPath();
+      ctx.arc(x + 77, baseY - 28, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function drawClouds() {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
     for (const c of clouds) {
       ctx.save();
       ctx.translate(c.x, c.y);
       ctx.scale(c.scale, c.scale);
+      ctx.fillStyle = `rgba(255, 255, 255, ${c.opacity})`;
       ctx.beginPath();
       ctx.arc(0, 0, 22, 0, Math.PI * 2);
-      ctx.arc(22, -6, 26, 0, Math.PI * 2);
-      ctx.arc(48, 0, 20, 0, Math.PI * 2);
+      ctx.arc(22, -8, 28, 0, Math.PI * 2);
+      ctx.arc(50, -2, 22, 0, Math.PI * 2);
+      ctx.arc(24, 6, 20, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -348,6 +451,8 @@
   function render() {
     drawSky();
     drawClouds();
+    drawDistantLandscapes();
+    drawTrees();
     drawObstacles();
     drawCollectibles();
     drawGround();
