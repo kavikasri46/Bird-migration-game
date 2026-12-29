@@ -4,6 +4,7 @@
 
   const distanceEl = document.getElementById("distance");
   const bestDistanceEl = document.getElementById("best-distance");
+  const flockCountEl = document.getElementById("flock-count");
   const staminaFillEl = document.getElementById("stamina-fill");
   const overlayEl = document.getElementById("overlay");
   const overlayTitleEl = document.getElementById("overlay-title");
@@ -89,6 +90,7 @@
     scale: cfg.scale,
     phaseOffset: cfg.phaseOffset,
     wingPhase: cfg.phaseOffset,
+    alive: true,
   }));
   const obstacles = [];
   const collectibles = [];
@@ -116,6 +118,7 @@
       member.y = bird.y + member.dy;
       member.vy = 0;
       member.wingPhase = member.phaseOffset;
+      member.alive = true;
     }
 
     routeOffset = 0;
@@ -246,6 +249,8 @@
 
   function updateHUD() {
     distanceEl.textContent = Math.floor(distance);
+    const survivingCount = 1 + flock.filter((m) => m.alive).length;
+    flockCountEl.textContent = survivingCount;
     staminaFillEl.style.width = `${Math.max(0, (bird.stamina / bird.maxStamina) * 100)}%`;
   }
 
@@ -394,7 +399,7 @@
       }
     }
 
-    // Update obstacles
+    // Update obstacles & check collisions for leader and flock
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const obs = obstacles[i];
       obs.x -= scrollSpeed * dt;
@@ -404,9 +409,23 @@
         continue;
       }
 
-      if (circleRectCollide(bird.x, bird.y, bird.radius - 2, obs.x, obs.y, obs.width, obs.height)) {
+      if (birdHitsObstacle(bird.x, bird.y, bird.radius - 2, obs)) {
         endGame(obs.type === "storm" ? "Caught in a storm cloud!" : "Crashed into a mountain peak!");
         return;
+      }
+
+      for (const member of flock) {
+        if (!member.alive) continue;
+        const memberRadius = (bird.radius - 2) * member.scale;
+        if (birdHitsObstacle(member.x, member.y, memberRadius, obs)) {
+          member.alive = false;
+          floatingTexts.push({
+            x: member.x,
+            y: member.y - 16,
+            text: "Bird lost!",
+            life: 1.0,
+          });
+        }
       }
     }
 
@@ -429,6 +448,48 @@
     }
 
     updateHUD();
+  }
+
+  function birdHitsObstacle(cx, cy, cr, obs) {
+    if (obs.type === "storm") {
+      return circleRectCollide(cx, cy, cr, obs.x, obs.y, obs.width, obs.height);
+    }
+    // Mountain peak is a triangle: (x, y+h), (x+w/2, y), (x+w, y+h)
+    return circleTriangleCollide(
+      cx, cy, cr,
+      obs.x, obs.y + obs.height,
+      obs.x + obs.width * 0.5, obs.y,
+      obs.x + obs.width, obs.y + obs.height
+    );
+  }
+
+  function pointToSegmentDistSq(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return (px - x1) ** 2 + (py - y1) ** 2;
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    const projX = x1 + t * dx;
+    const projY = y1 + t * dy;
+    return (px - projX) ** 2 + (py - projY) ** 2;
+  }
+
+  function circleTriangleCollide(cx, cy, cr, x1, y1, x2, y2, x3, y3) {
+    const rSq = cr * cr;
+    if (
+      pointToSegmentDistSq(cx, cy, x1, y1, x2, y2) <= rSq ||
+      pointToSegmentDistSq(cx, cy, x2, y2, x3, y3) <= rSq ||
+      pointToSegmentDistSq(cx, cy, x3, y3, x1, y1) <= rSq
+    ) {
+      return true;
+    }
+    // Check if circle center is inside triangle
+    const d1 = (cx - x2) * (y1 - y2) - (x1 - x2) * (cy - y2);
+    const d2 = (cx - x3) * (y2 - y3) - (x2 - x3) * (cy - y3);
+    const d3 = (cx - x1) * (y3 - y1) - (x3 - x1) * (cy - y1);
+    const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+    const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+    return !(hasNeg && hasPos);
   }
 
   function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
@@ -691,6 +752,7 @@
 
   function drawFlock() {
     for (const member of flock) {
+      if (!member.alive) continue;
       drawBirdShape(member.x, member.y, member.vy, member.wingPhase, member.scale, "#fbbf24");
     }
   }
