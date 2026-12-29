@@ -865,12 +865,18 @@
   function drawSky() {
     const isAlpine = currentLevel === 2;
     const isStormy = currentLevel === 3;
+    const isSunrise = currentLevel === 5;
     const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     if (isStormy) {
       grad.addColorStop(0, "#0f172a");
       grad.addColorStop(0.45, "#1e293b");
       grad.addColorStop(0.82, "#334155");
       grad.addColorStop(1, "#475569");
+    } else if (isSunrise) {
+      grad.addColorStop(0, "#312e81");
+      grad.addColorStop(0.35, "#be185d");
+      grad.addColorStop(0.68, "#f97316");
+      grad.addColorStop(1, "#fde047");
     } else if (isAlpine) {
       grad.addColorStop(0, "#1e3a8a");
       grad.addColorStop(0.4, "#2563eb");
@@ -895,14 +901,15 @@
 
     // Sun with atmospheric glow
     const sunX = WIDTH - 120;
-    const sunY = 92;
-    const glow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 95);
+    const sunY = isSunrise ? HEIGHT - GROUND_HEIGHT - 95 : 92;
+    const glowRadius = isSunrise ? 150 : 95;
+    const glow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, glowRadius);
     glow.addColorStop(0, "rgba(254, 240, 138, 0.95)");
-    glow.addColorStop(0.35, "rgba(253, 224, 71, 0.35)");
+    glow.addColorStop(0.35, isSunrise ? "rgba(251, 146, 60, 0.45)" : "rgba(253, 224, 71, 0.35)");
     glow.addColorStop(1, "rgba(253, 224, 71, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 95, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, glowRadius, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#fef08a";
@@ -945,6 +952,7 @@
   function drawDistantLandscapes() {
     const isAlpine = currentLevel === 2;
     const isStormy = currentLevel === 3;
+    const isSunrise = currentLevel === 5;
     const farPeaks = isAlpine
       ? [
           [0, 60], [0.12, 185], [0.24, 95], [0.38, 225],
@@ -958,8 +966,8 @@
       farMountainOffset,
       HEIGHT - GROUND_HEIGHT,
       farPeaks,
-      isStormy ? "#334155" : isAlpine ? "#64748b" : "#7da2c8",
-      isAlpine ? "rgba(248, 250, 252, 0.6)" : null
+      isStormy ? "#334155" : isSunrise ? "#7c2d12" : isAlpine ? "#64748b" : "#7da2c8",
+      isAlpine ? "rgba(248, 250, 252, 0.6)" : isSunrise ? "rgba(253, 186, 116, 0.45)" : null
     );
 
     const midPeaks = isAlpine
@@ -975,18 +983,20 @@
       midMountainOffset,
       HEIGHT - GROUND_HEIGHT,
       midPeaks,
-      isStormy ? "#1e293b" : isAlpine ? "#334155" : "#52799e",
+      isStormy ? "#1e293b" : isSunrise ? "#431407" : isAlpine ? "#334155" : "#52799e",
       isStormy
         ? "rgba(148, 163, 184, 0.25)"
-        : isAlpine
-          ? "rgba(255, 255, 255, 0.9)"
-          : "rgba(241, 245, 249, 0.55)"
+        : isSunrise
+          ? "rgba(254, 240, 138, 0.5)"
+          : isAlpine
+            ? "rgba(255, 255, 255, 0.9)"
+            : "rgba(241, 245, 249, 0.55)"
     );
 
     // Rolling distant hills / alpine valleys
     for (let tile = 0; tile < 2; tile++) {
       const startX = tile * WIDTH - hillOffset;
-      ctx.fillStyle = isStormy ? "#14532d" : isAlpine ? "#0f766e" : "#2f855a";
+      ctx.fillStyle = isStormy ? "#14532d" : isSunrise ? "#166534" : isAlpine ? "#0f766e" : "#2f855a";
       ctx.beginPath();
       ctx.moveTo(startX, HEIGHT - GROUND_HEIGHT);
       ctx.quadraticCurveTo(startX + WIDTH * 0.25, HEIGHT - GROUND_HEIGHT - 55, startX + WIDTH * 0.5, HEIGHT - GROUND_HEIGHT - 18);
@@ -1024,13 +1034,16 @@
 
   function drawClouds() {
     const isStormy = currentLevel === 3;
+    const isSunrise = currentLevel === 5;
     for (const c of clouds) {
       ctx.save();
       ctx.translate(c.x, c.y);
       ctx.scale(c.scale, c.scale);
       ctx.fillStyle = isStormy
         ? `rgba(51, 65, 85, ${Math.min(0.92, c.opacity + 0.2)})`
-        : `rgba(255, 255, 255, ${c.opacity})`;
+        : isSunrise
+          ? `rgba(254, 215, 170, ${c.opacity})`
+          : `rgba(255, 255, 255, ${c.opacity})`;
       ctx.beginPath();
       ctx.arc(0, 0, 22, 0, Math.PI * 2);
       ctx.arc(22, -8, 28, 0, Math.PI * 2);
@@ -1048,6 +1061,19 @@
 
     ctx.fillStyle = "#22c55e";
     ctx.fillRect(0, y, WIDTH, 8);
+
+    // Shimmering river in Level 5
+    if (currentLevel === 5) {
+      const riverGrad = ctx.createLinearGradient(0, y + 14, 0, HEIGHT);
+      riverGrad.addColorStop(0, "#38bdf8");
+      riverGrad.addColorStop(0.5, "#0284c7");
+      riverGrad.addColorStop(1, "#0369a1");
+      ctx.fillStyle = riverGrad;
+      ctx.fillRect(0, y + 16, WIDTH, GROUND_HEIGHT - 22);
+
+      ctx.fillStyle = "rgba(254, 240, 138, 0.5)";
+      ctx.fillRect(0, y + 22, WIDTH, 3);
+    }
   }
 
   function drawObstacles() {
