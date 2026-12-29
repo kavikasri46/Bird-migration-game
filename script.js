@@ -260,10 +260,15 @@
   function spawnObstacle() {
     const isStorm = Math.random() < 0.6;
     if (isStorm) {
+      const baseY = 75 + Math.random() * (HEIGHT - GROUND_HEIGHT - 190);
       obstacles.push({
         type: "storm",
         x: WIDTH + 60,
-        y: 60 + Math.random() * (HEIGHT - GROUND_HEIGHT - 160),
+        y: baseY,
+        baseY,
+        ampY: 22 + Math.random() * 18,
+        freq: 1.6 + Math.random() * 0.8,
+        phase: Math.random() * Math.PI * 2,
         width: 78,
         height: 46,
       });
@@ -522,6 +527,10 @@
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const obs = obstacles[i];
       obs.x -= scrollSpeed * dt;
+      if (obs.type === "storm") {
+        obs.phase += obs.freq * dt;
+        obs.y = obs.baseY + Math.sin(obs.phase) * obs.ampY;
+      }
 
       if (obs.x + obs.width < -20) {
         obstacles.splice(i, 1);
