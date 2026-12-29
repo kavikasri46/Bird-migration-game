@@ -311,7 +311,29 @@
         width: 82,
         height: 54,
       });
-    } else if (roll < 0.7) {
+    } else if (roll < 0.6) {
+      // Mountain barrier pair with a safe passage for the entire flock
+      const gapHeight = currentLevel === 1 ? 140 : 125;
+      const minGapY = 75;
+      const maxGapY = HEIGHT - GROUND_HEIGHT - gapHeight - 75;
+      const gapY = minGapY + Math.random() * Math.max(20, maxGapY - minGapY);
+
+      obstacles.push({
+        type: "upper_peak",
+        x: WIDTH + 60,
+        y: 0,
+        width: 76,
+        height: gapY,
+      });
+
+      obstacles.push({
+        type: "peak",
+        x: WIDTH + 60,
+        y: gapY + gapHeight,
+        width: 76,
+        height: HEIGHT - GROUND_HEIGHT - (gapY + gapHeight),
+      });
+    } else if (roll < 0.85) {
       const baseY = 75 + Math.random() * (HEIGHT - GROUND_HEIGHT - 190);
       obstacles.push({
         type: "storm",
@@ -687,6 +709,14 @@
     if (obs.type === "storm") {
       return circleRectCollide(cx, cy, cr, obs.x, obs.y, obs.width, obs.height);
     }
+    if (obs.type === "upper_peak") {
+      return circleTriangleCollide(
+        cx, cy, cr,
+        obs.x, obs.y,
+        obs.x + obs.width * 0.5, obs.y + obs.height,
+        obs.x + obs.width, obs.y
+      );
+    }
     // Mountain peak is a triangle: (x, y+h), (x+w/2, y), (x+w, y+h)
     return circleTriangleCollide(
       cx, cy, cr,
@@ -934,6 +964,14 @@
         ctx.moveTo(obs.x + obs.width * 0.48, obs.y + obs.height - 6);
         ctx.lineTo(obs.x + obs.width * 0.4, obs.y + obs.height + 10);
         ctx.lineTo(obs.x + obs.width * 0.56, obs.y + obs.height + 10);
+        ctx.closePath();
+        ctx.fill();
+      } else if (obs.type === "upper_peak") {
+        ctx.fillStyle = "#334155";
+        ctx.beginPath();
+        ctx.moveTo(obs.x, obs.y);
+        ctx.lineTo(obs.x + obs.width * 0.5, obs.y + obs.height);
+        ctx.lineTo(obs.x + obs.width, obs.y);
         ctx.closePath();
         ctx.fill();
       } else {
