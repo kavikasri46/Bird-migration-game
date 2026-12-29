@@ -420,19 +420,50 @@
     const minY = bird.radius + 4;
     const maxY = HEIGHT - GROUND_HEIGHT - bird.radius - 2;
 
-    for (const member of flock) {
+    for (let i = 0; i < flock.length; i++) {
+      const member = flock[i];
+      if (!member.alive) continue;
+
       const targetX = Math.max(minX, Math.min(maxX, bird.x + member.dx));
       const routeY = getRouteYAt(targetX);
       const formationY = bird.y + member.dy;
-      // Blend formation with the curved migration route
-      const blendedY = formationY * 0.65 + (routeY + member.dy * 0.5) * 0.35;
-      const targetY = Math.max(minY, Math.min(maxY, blendedY));
+      let targetY = formationY * 0.65 + (routeY + member.dy * 0.5) * 0.35;
 
-      const prevY = member.y;
-      const followRate = Math.min(1, 6.5 * dt);
-      member.x = Math.max(minX, Math.min(maxX, member.x + (targetX - member.x) * followRate));
-      member.y = Math.max(minY, Math.min(maxY, member.y + (targetY - member.y) * followRate));
-      member.vy = (member.y - prevY) / Math.max(dt, 0.001);
+      // Subtle obstacle-avoidance steering so followers weave naturally around hazards
+      for (const obs of obstacles) {
+        const dxObs = obs.x + obs.width * 0.5 - member.x;
+        if (dxObs > -20 && dxObs < 130) {
+          const obsCenterY = obs.y + obs.height * 0.5;
+          const dyObs = member.y - obsCenterY;
+          if (Math.abs(dyObs) < obs.height * 0.5 + 36) {
+            const pushDir = dyObs >= 0 ? 1 : -1;
+            targetY += pushDir * 42 * (1 - Math.abs(dxObs) / 130);
+          }
+        }
+      }
+
+      // Natural spacing (gentle separation from nearby flockmates)
+      for (let j = 0; j < flock.length; j++) {
+        if (i === j || !flock[j].alive) continue;
+        const other = flock[j];
+        const sx = member.x - other.x;
+        const sy = member.y - other.y;
+        const dist = Math.hypot(sx, sy);
+        if (dist > 0 && dist < 28) {
+          targetY += (sy / dist) * (28 - dist) * 0.6;
+        }
+      }
+
+      targetY = Math.max(minY, Math.min(maxY, targetY));
+
+      // Smooth turning via velocity damping
+      const desiredVx = (targetX - member.x) * 5.5;
+      const desiredVy = (targetY - member.y) * 5.5;
+      member.vx = (member.vx || 0) + (desiredVx - (member.vx || 0)) * Math.min(1, 7.5 * dt);
+      member.vy += (desiredVy - member.vy) * Math.min(1, 7.5 * dt);
+
+      member.x = Math.max(minX, Math.min(maxX, member.x + member.vx * dt));
+      member.y = Math.max(minY, Math.min(maxY, member.y + member.vy * dt));
       member.wingPhase = bird.wingPhase + member.phaseOffset;
     }
   }
