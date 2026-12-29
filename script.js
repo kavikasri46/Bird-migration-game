@@ -260,8 +260,38 @@
   }
 
   function spawnObstacle() {
-    const isStorm = Math.random() < 0.6;
-    if (isStorm) {
+    const roll = Math.random();
+    if (roll < 0.35) {
+      // Narrow safe passage between upper and lower storm hazards
+      const gapHeight = currentLevel === 1 ? 135 : currentLevel === 2 ? 120 : 110;
+      const minGapY = 60;
+      const maxGapY = HEIGHT - GROUND_HEIGHT - gapHeight - 50;
+      const gapY = minGapY + Math.random() * Math.max(20, maxGapY - minGapY);
+
+      obstacles.push({
+        type: "storm",
+        x: WIDTH + 60,
+        y: Math.max(10, gapY - 64),
+        baseY: Math.max(10, gapY - 64),
+        ampY: 8,
+        freq: 1.4,
+        phase: 0,
+        width: 82,
+        height: 54,
+      });
+
+      obstacles.push({
+        type: "storm",
+        x: WIDTH + 60,
+        y: gapY + gapHeight,
+        baseY: gapY + gapHeight,
+        ampY: 8,
+        freq: 1.4,
+        phase: Math.PI,
+        width: 82,
+        height: 54,
+      });
+    } else if (roll < 0.7) {
       const baseY = 75 + Math.random() * (HEIGHT - GROUND_HEIGHT - 190);
       obstacles.push({
         type: "storm",
