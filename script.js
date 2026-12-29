@@ -350,7 +350,7 @@
       });
     } else if (roll < 0.6) {
       // Mountain barrier pair with a safe passage for the entire flock
-      const gapHeight = currentLevel === 1 ? 140 : 125;
+      const gapHeight = currentLevel === 1 ? 140 : currentLevel === 5 ? 104 : 125;
       const minGapY = 75;
       const maxGapY = HEIGHT - GROUND_HEIGHT - gapHeight - 75;
       const gapY = minGapY + Math.random() * Math.max(20, maxGapY - minGapY);
@@ -377,6 +377,22 @@
         radius: 20,
         cleared: false,
       });
+
+      // In Level 5, pair mountain barriers with a moving storm cloud ahead
+      if (currentLevel === 5) {
+        const stormY = Math.max(60, Math.min(HEIGHT - GROUND_HEIGHT - 90, gapY + gapHeight * 0.5 - 23));
+        obstacles.push({
+          type: "storm",
+          x: WIDTH + 220,
+          y: stormY,
+          baseY: stormY,
+          ampY: 28,
+          freq: 2.2,
+          phase: Math.random() * Math.PI * 2,
+          width: 78,
+          height: 46,
+        });
+      }
     } else if (roll < 0.85) {
       const baseY = 75 + Math.random() * (HEIGHT - GROUND_HEIGHT - 190);
       obstacles.push({
@@ -681,7 +697,7 @@
     windZoneTimer -= dt;
     if (windZoneTimer <= 0) {
       spawnWindZone();
-      windZoneTimer = 5.0 + Math.random() * 3.0;
+      windZoneTimer = currentLevel === 5 ? 3.2 + Math.random() * 2.0 : 5.0 + Math.random() * 3.0;
     }
 
     // Update passage checkpoints between mountain barriers
