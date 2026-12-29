@@ -96,6 +96,7 @@
     if (gameState !== STATE.PLAYING) return;
     if (bird.stamina <= 0) return;
     bird.vy = bird.flapStrength;
+    bird.wingPhase = 0;
     bird.stamina = Math.max(0, bird.stamina - 2.5);
   }
 
@@ -157,7 +158,8 @@
     // Bird physics
     bird.vy += bird.gravity * dt;
     bird.y += bird.vy * dt;
-    bird.wingPhase += dt * 12;
+    const flapSpeed = bird.vy < 0 ? 18 : 9;
+    bird.wingPhase += dt * flapSpeed;
 
     // Passive stamina drain
     bird.stamina = Math.max(0, bird.stamina - 3.2 * dt);
@@ -417,32 +419,68 @@
     const tilt = Math.max(-0.45, Math.min(0.5, bird.vy / 500));
     ctx.rotate(tilt);
 
-    // Body
-    ctx.fillStyle = "#f59e0b";
+    const r = bird.radius;
+    const wingAngle = Math.sin(bird.wingPhase) * 0.65;
+
+    // Tail feathers
+    ctx.fillStyle = "#d97706";
     ctx.beginPath();
-    ctx.ellipse(0, 0, bird.radius + 4, bird.radius - 2, 0, 0, Math.PI * 2);
+    ctx.moveTo(-r - 2, -2);
+    ctx.lineTo(-r - 16, -9);
+    ctx.lineTo(-r - 12, 0);
+    ctx.lineTo(-r - 16, 8);
+    ctx.lineTo(-r - 2, 4);
+    ctx.closePath();
     ctx.fill();
 
-    // Wing
-    const wingY = Math.sin(bird.wingPhase) * 8;
-    ctx.fillStyle = "#fde68a";
+    // Main body
+    ctx.fillStyle = "#f59e0b";
     ctx.beginPath();
-    ctx.ellipse(-4, wingY, 10, 6, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, r + 5, r - 1, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Warm belly patch
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath();
+    ctx.ellipse(2, 4, r - 1, r - 7, 0, 0, Math.PI);
+    ctx.fill();
+
+    // Animated wing
+    ctx.save();
+    ctx.translate(-3, 0);
+    ctx.rotate(wingAngle);
+    ctx.fillStyle = "#fde68a";
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(-2, -2, 12, 7, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
 
     // Beak
     ctx.fillStyle = "#ea580c";
     ctx.beginPath();
-    ctx.moveTo(bird.radius + 2, -4);
-    ctx.lineTo(bird.radius + 14, 0);
-    ctx.lineTo(bird.radius + 2, 4);
+    ctx.moveTo(r + 3, -4);
+    ctx.lineTo(r + 16, 0);
+    ctx.lineTo(r + 3, 5);
     ctx.closePath();
     ctx.fill();
 
-    // Eye
+    // Cartoon eye (sclera, pupil, highlight)
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(8, -5, 5, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = "#0f172a";
     ctx.beginPath();
-    ctx.arc(8, -5, 3, 0, Math.PI * 2);
+    ctx.arc(9.5, -5, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(10.3, -6, 1, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
