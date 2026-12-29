@@ -29,13 +29,28 @@
   const bird = {
     x: 160,
     y: HEIGHT * 0.45,
+    vx: 0,
     vy: 0,
     radius: 16,
-    gravity: 980,
-    flapStrength: -340,
+    moveSpeed: 320,
+    gravity: 680,
+    flapStrength: -310,
     stamina: 100,
     maxStamina: 100,
     wingPhase: 0,
+  };
+
+  const keys = {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+  };
+
+  const pointer = {
+    active: false,
+    targetX: 160,
+    targetY: HEIGHT * 0.45,
   };
 
   let scrollSpeed = 220;
@@ -57,10 +72,13 @@
   }));
 
   function resetGame() {
+    bird.x = 160;
     bird.y = HEIGHT * 0.45;
+    bird.vx = 0;
     bird.vy = 0;
     bird.stamina = bird.maxStamina;
     bird.wingPhase = 0;
+    pointer.active = false;
 
     distance = 0;
     scrollSpeed = 220;
@@ -155,23 +173,57 @@
     distance += (scrollSpeed * dt) / 25;
     scrollSpeed = Math.min(380, 220 + distance * 0.35);
 
-    // Bird physics
-    bird.vy += bird.gravity * dt;
+    // Smooth keyboard & touch steering
+    let targetVx = 0;
+    if (keys.left) targetVx -= bird.moveSpeed;
+    if (keys.right) targetVx += bird.moveSpeed;
+
+    if (pointer.active) {
+      const dx = pointer.targetX - bird.x;
+      const dy = pointer.targetY - bird.y;
+      targetVx = Math.max(-bird.moveSpeed, Math.min(bird.moveSpeed, dx * 6));
+      const targetVy = Math.max(-bird.moveSpeed, Math.min(bird.moveSpeed, dy * 6));
+      bird.vy += (targetVy - bird.vy) * Math.min(1, 10 * dt);
+    } else {
+      if (keys.up) {
+        bird.vy += (-bird.moveSpeed - bird.vy) * Math.min(1, 9 * dt);
+      } else if (keys.down) {
+        bird.vy += (bird.moveSpeed - bird.vy) * Math.min(1, 9 * dt);
+      } else {
+        bird.vy += bird.gravity * dt;
+      }
+    }
+
+    bird.vx += (targetVx - bird.vx) * Math.min(1, 10 * dt);
+    bird.x += bird.vx * dt;
     bird.y += bird.vy * dt;
-    const flapSpeed = bird.vy < 0 ? 18 : 9;
+
+    const flapSpeed = bird.vy < 0 || pointer.active || keys.up ? 18 : 9;
     bird.wingPhase += dt * flapSpeed;
 
     // Passive stamina drain
     bird.stamina = Math.max(0, bird.stamina - 3.2 * dt);
 
-    if (bird.y - bird.radius < 0) {
-      bird.y = bird.radius;
-      bird.vy = 0;
+    // Keep the bird inside the game screen
+    const minX = bird.radius + 6;
+    const maxX = WIDTH - bird.radius - 6;
+    const minY = bird.radius + 6;
+    const maxY = HEIGHT - GROUND_HEIGHT - bird.radius - 2;
+
+    if (bird.x < minX) {
+      bird.x = minX;
+      bird.vx = 0;
+    } else if (bird.x > maxX) {
+      bird.x = maxX;
+      bird.vx = 0;
     }
 
-    if (bird.y + bird.radius >= HEIGHT - GROUND_HEIGHT) {
-      endGame("You hit the ground!");
-      return;
+    if (bird.y < minY) {
+      bird.y = minY;
+      bird.vy = 0;
+    } else if (bird.y > maxY) {
+      bird.y = maxY;
+      bird.vy = 0;
     }
 
     if (bird.stamina <= 0) {
@@ -507,9 +559,27 @@
     requestAnimationFrame(gameLoop);
   }
 
-  // Input handlers
+  function updatePointerTarget(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.targetX = ((clientX - rect.left) / rect.width) * WIDTH;
+    pointer.targetY = ((clientY - rect.top) / rect.height) * HEIGHT;
+  }
+
+  // Keyboard controls
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+    if (e.code === "ArrowUp" || e.code === "KeyW") {
+      e.preventDefault();
+      keys.up = true;
+    } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+      e.preventDefault();
+      keys.down = true;
+    } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      e.preventDefault();
+      keys.left = true;
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      e.preventDefault();
+      keys.right = true;
+    } else if (e.code === "Space") {
       e.preventDefault();
       if (gameState === STATE.START || gameState === STATE.GAMEOVER) {
         startGame();
@@ -519,8 +589,32 @@
     }
   });
 
-  canvas.addEventListener("pointerdown", () => {
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = false;
+    else if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = false;
+    else if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+    else if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+  });
+
+  // Pointer & mobile touch controls
+  canvas.addEventListener("pointerdown", (e) => {
+    if (gameState !== STATE.PLAYING) return;
+    pointer.active = true;
+    updatePointerTarget(e.clientX, e.clientY);
     flap();
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!pointer.active || gameState !== STATE.PLAYING) return;
+    updatePointerTarget(e.clientX, e.clientY);
+  });
+
+  window.addEventListener("pointerup", () => {
+    pointer.active = false;
+  });
+
+  window.addEventListener("pointercancel", () => {
+    pointer.active = false;
   });
 
   startBtn.addEventListener("click", startGame);
