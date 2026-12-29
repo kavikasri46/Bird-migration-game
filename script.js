@@ -61,6 +61,24 @@
   let hillOffset = 0;
   let treeOffset = 0;
 
+  const flockOffsets = [
+    { dx: -38, dy: -26, scale: 0.78, phaseOffset: 0.25 },
+    { dx: -42, dy: 28, scale: 0.76, phaseOffset: 0.5 },
+    { dx: -76, dy: -50, scale: 0.72, phaseOffset: 0.75 },
+    { dx: -80, dy: 52, scale: 0.7, phaseOffset: 1.0 },
+    { dx: -112, dy: -72, scale: 0.66, phaseOffset: 1.25 },
+  ];
+
+  const flock = flockOffsets.map((cfg) => ({
+    x: bird.x + cfg.dx,
+    y: bird.y + cfg.dy,
+    vy: 0,
+    dx: cfg.dx,
+    dy: cfg.dy,
+    scale: cfg.scale,
+    phaseOffset: cfg.phaseOffset,
+    wingPhase: cfg.phaseOffset,
+  }));
   const obstacles = [];
   const collectibles = [];
   const clouds = Array.from({ length: 7 }, (_, i) => ({
@@ -79,6 +97,13 @@
     bird.stamina = bird.maxStamina;
     bird.wingPhase = 0;
     pointer.active = false;
+
+    for (const member of flock) {
+      member.x = bird.x + member.dx;
+      member.y = bird.y + member.dy;
+      member.vy = 0;
+      member.wingPhase = member.phaseOffset;
+    }
 
     distance = 0;
     scrollSpeed = 220;
@@ -146,6 +171,23 @@
       y: 70 + Math.random() * (HEIGHT - GROUND_HEIGHT - 140),
       radius: 10,
     });
+  }
+
+  function updateFlock(dt, flapSpeed) {
+    for (const member of flock) {
+      const targetX = Math.max(20, bird.x + member.dx);
+      const targetY = Math.max(
+        20,
+        Math.min(HEIGHT - GROUND_HEIGHT - 16, bird.y + member.dy)
+      );
+
+      const prevY = member.y;
+      const followRate = Math.min(1, 6.5 * dt);
+      member.x += (targetX - member.x) * followRate;
+      member.y += (targetY - member.y) * followRate;
+      member.vy = (member.y - prevY) / Math.max(dt, 0.001);
+      member.wingPhase = bird.wingPhase + member.phaseOffset;
+    }
   }
 
   function updateHUD() {
@@ -225,6 +267,8 @@
       bird.y = maxY;
       bird.vy = 0;
     }
+
+    updateFlock(dt, flapSpeed);
 
     if (bird.stamina <= 0) {
       endGame("You ran out of stamina!");
@@ -465,14 +509,15 @@
     }
   }
 
-  function drawBird() {
+  function drawBirdShape(x, y, vy, wingPhase, scale, bodyColor) {
     ctx.save();
-    ctx.translate(bird.x, bird.y);
-    const tilt = Math.max(-0.45, Math.min(0.5, bird.vy / 500));
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    const tilt = Math.max(-0.45, Math.min(0.5, vy / 500));
     ctx.rotate(tilt);
 
     const r = bird.radius;
-    const wingAngle = Math.sin(bird.wingPhase) * 0.65;
+    const wingAngle = Math.sin(wingPhase) * 0.65;
 
     // Tail feathers
     ctx.fillStyle = "#d97706";
@@ -486,7 +531,7 @@
     ctx.fill();
 
     // Main body
-    ctx.fillStyle = "#f59e0b";
+    ctx.fillStyle = bodyColor;
     ctx.beginPath();
     ctx.ellipse(0, 0, r + 5, r - 1, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -538,6 +583,16 @@
     ctx.restore();
   }
 
+  function drawFlock() {
+    for (const member of flock) {
+      drawBirdShape(member.x, member.y, member.vy, member.wingPhase, member.scale, "#fbbf24");
+    }
+  }
+
+  function drawBird() {
+    drawBirdShape(bird.x, bird.y, bird.vy, bird.wingPhase, 1, "#f59e0b");
+  }
+
   function render() {
     drawSky();
     drawClouds();
@@ -546,6 +601,7 @@
     drawObstacles();
     drawCollectibles();
     drawGround();
+    drawFlock();
     drawBird();
   }
 
