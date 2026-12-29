@@ -53,6 +53,23 @@
         { x: 1440, y: 200, label: "Winter Sanctuary", reached: false },
       ],
     },
+    3: {
+      targetDistance: 1250,
+      baseSpeed: 300,
+      minSpawn: 0.58,
+      routeSpan: 1680,
+      checkpoints: [
+        { x: 0, y: 250, label: "Thunder Gate", reached: false },
+        { x: 210, y: 130, label: "Dark Squall", reached: false },
+        { x: 420, y: 310, label: "Lightning Valley", reached: false },
+        { x: 630, y: 140, label: "Tempest Peak", reached: false },
+        { x: 840, y: 290, label: "Gale Strait", reached: false },
+        { x: 1050, y: 125, label: "Iron Ridge", reached: false },
+        { x: 1260, y: 305, label: "Cloudbreak", reached: false },
+        { x: 1470, y: 160, label: "Dawn Horizon", reached: false },
+        { x: 1680, y: 220, label: "Southern Haven", reached: false },
+      ],
+    },
   };
 
   let currentLevel = 1;
@@ -98,6 +115,15 @@
   let hillOffset = 0;
   let treeOffset = 0;
   let routeOffset = 0;
+  let lightningAlpha = 0;
+  let lightningTimer = 3.5;
+
+  const raindrops = Array.from({ length: 70 }, () => ({
+    x: Math.random() * WIDTH,
+    y: Math.random() * HEIGHT,
+    len: 10 + Math.random() * 12,
+    speed: 420 + Math.random() * 200,
+  }));
 
   let routeCheckpoints = LEVELS[1].checkpoints.map((cp) => ({ ...cp }));
   let ROUTE_SPAN = LEVELS[1].routeSpan;
@@ -174,7 +200,7 @@
 
   function startGame() {
     if (gameState === STATE.LEVEL_COMPLETE) {
-      loadLevel(2);
+      loadLevel(currentLevel + 1);
       gameState = STATE.PLAYING;
       overlayEl.classList.add("hidden");
       return;
@@ -185,11 +211,15 @@
   }
 
   function completeLevel() {
-    if (currentLevel === 1) {
+    if (currentLevel < 3) {
+      const nextLevel = currentLevel + 1;
       gameState = STATE.LEVEL_COMPLETE;
-      overlayTitleEl.textContent = "Level 1 Complete!";
-      overlaySubtitleEl.textContent = `You reached ${LEVELS[1].targetDistance} km! Ready for Level 2's longer route and tougher winds?`;
-      startBtn.textContent = "Start Level 2";
+      overlayTitleEl.textContent = `Level ${currentLevel} Complete!`;
+      overlaySubtitleEl.textContent =
+        nextLevel === 3
+          ? `You reached ${LEVELS[currentLevel].targetDistance} km! Brace yourself for Level 3's stormy skies!`
+          : `You reached ${LEVELS[currentLevel].targetDistance} km! Ready for Level 2's longer route and tougher winds?`;
+      startBtn.textContent = `Start Level ${nextLevel}`;
       overlayEl.classList.remove("hidden");
     } else {
       gameState = STATE.GAMEOVER;
@@ -327,6 +357,28 @@
       if (cloud.x < -140) {
         cloud.x = WIDTH + 140;
         cloud.y = 40 + Math.random() * 175;
+      }
+    }
+
+    if (currentLevel === 3) {
+      for (const drop of raindrops) {
+        drop.x -= 95 * dt;
+        drop.y += drop.speed * dt;
+        if (drop.y > HEIGHT) {
+          drop.y = -drop.len;
+          drop.x = Math.random() * (WIDTH + 120);
+        }
+        if (drop.x < -20) {
+          drop.x = WIDTH + 10;
+        }
+      }
+      lightningTimer -= dt;
+      if (lightningTimer <= 0) {
+        lightningAlpha = 0.45;
+        lightningTimer = 3.5 + Math.random() * 4.5;
+      }
+      if (lightningAlpha > 0) {
+        lightningAlpha = Math.max(0, lightningAlpha - 1.4 * dt);
       }
     }
 
@@ -568,13 +620,29 @@
   }
 
   function drawSky() {
+    const isStormy = currentLevel === 3;
     const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    grad.addColorStop(0, "#0369a1");
-    grad.addColorStop(0.45, "#38bdf8");
-    grad.addColorStop(0.8, "#bae6fd");
-    grad.addColorStop(1, "#fef3c7");
+    if (isStormy) {
+      grad.addColorStop(0, "#0f172a");
+      grad.addColorStop(0.45, "#1e293b");
+      grad.addColorStop(0.82, "#334155");
+      grad.addColorStop(1, "#475569");
+    } else {
+      grad.addColorStop(0, "#0369a1");
+      grad.addColorStop(0.45, "#38bdf8");
+      grad.addColorStop(0.8, "#bae6fd");
+      grad.addColorStop(1, "#fef3c7");
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    if (isStormy) {
+      if (lightningAlpha > 0) {
+        ctx.fillStyle = `rgba(226, 232, 240, ${lightningAlpha})`;
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      }
+      return;
+    }
 
     // Sun with atmospheric glow
     const sunX = WIDTH - 120;
@@ -626,22 +694,35 @@
   }
 
   function drawDistantLandscapes() {
+    const isStormy = currentLevel === 3;
     const farPeaks = [
       [0, 55], [0.14, 125], [0.28, 80], [0.45, 155],
       [0.62, 95], [0.78, 140], [0.92, 75], [1, 55],
     ];
-    drawMountainRange(farMountainOffset, HEIGHT - GROUND_HEIGHT, farPeaks, "#7da2c8", null);
+    drawMountainRange(
+      farMountainOffset,
+      HEIGHT - GROUND_HEIGHT,
+      farPeaks,
+      isStormy ? "#334155" : "#7da2c8",
+      null
+    );
 
     const midPeaks = [
       [0, 35], [0.12, 95], [0.26, 55], [0.4, 118],
       [0.56, 65], [0.72, 105], [0.88, 50], [1, 35],
     ];
-    drawMountainRange(midMountainOffset, HEIGHT - GROUND_HEIGHT, midPeaks, "#52799e", "rgba(241, 245, 249, 0.55)");
+    drawMountainRange(
+      midMountainOffset,
+      HEIGHT - GROUND_HEIGHT,
+      midPeaks,
+      isStormy ? "#1e293b" : "#52799e",
+      isStormy ? "rgba(148, 163, 184, 0.25)" : "rgba(241, 245, 249, 0.55)"
+    );
 
     // Rolling distant hills
     for (let tile = 0; tile < 2; tile++) {
       const startX = tile * WIDTH - hillOffset;
-      ctx.fillStyle = "#2f855a";
+      ctx.fillStyle = isStormy ? "#14532d" : "#2f855a";
       ctx.beginPath();
       ctx.moveTo(startX, HEIGHT - GROUND_HEIGHT);
       ctx.quadraticCurveTo(startX + WIDTH * 0.25, HEIGHT - GROUND_HEIGHT - 55, startX + WIDTH * 0.5, HEIGHT - GROUND_HEIGHT - 18);
@@ -678,11 +759,14 @@
   }
 
   function drawClouds() {
+    const isStormy = currentLevel === 3;
     for (const c of clouds) {
       ctx.save();
       ctx.translate(c.x, c.y);
       ctx.scale(c.scale, c.scale);
-      ctx.fillStyle = `rgba(255, 255, 255, ${c.opacity})`;
+      ctx.fillStyle = isStormy
+        ? `rgba(51, 65, 85, ${Math.min(0.92, c.opacity + 0.2)})`
+        : `rgba(255, 255, 255, ${c.opacity})`;
       ctx.beginPath();
       ctx.arc(0, 0, 22, 0, Math.PI * 2);
       ctx.arc(22, -8, 28, 0, Math.PI * 2);
@@ -919,11 +1003,26 @@
     }
   }
 
+  function drawStormRain() {
+    if (currentLevel !== 3) return;
+    ctx.save();
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (const drop of raindrops) {
+      ctx.moveTo(drop.x, drop.y);
+      ctx.lineTo(drop.x - 4, drop.y + drop.len);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function render() {
     drawSky();
     drawClouds();
     drawDistantLandscapes();
     drawTrees();
+    drawStormRain();
     drawMigrationRoute();
     drawSafeZones();
     drawObstacles();
