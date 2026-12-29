@@ -71,6 +71,42 @@
         { x: 1680, y: 220, label: "Southern Haven", reached: false },
       ],
     },
+    4: {
+      targetDistance: 1800,
+      baseSpeed: 325,
+      minSpawn: 0.52,
+      minSurvivors: 3,
+      routeSpan: 1920,
+      checkpoints: [
+        { x: 0, y: 230, label: "Canyon Entry", reached: false },
+        { x: 240, y: 125, label: "Wind Shear", reached: false },
+        { x: 480, y: 315, label: "Crag Pass", reached: false },
+        { x: 720, y: 135, label: "Frost Spire", reached: false },
+        { x: 960, y: 295, label: "Cloud Gate", reached: false },
+        { x: 1200, y: 120, label: "High Summit", reached: false },
+        { x: 1440, y: 300, label: "Valley Floor", reached: false },
+        { x: 1680, y: 155, label: "Sunbreak", reached: false },
+        { x: 1920, y: 220, label: "Haven Border", reached: false },
+      ],
+    },
+    5: {
+      targetDistance: 2400,
+      baseSpeed: 350,
+      minSpawn: 0.48,
+      minSurvivors: 3,
+      routeSpan: 2160,
+      checkpoints: [
+        { x: 0, y: 240, label: "Final Leg", reached: false },
+        { x: 270, y: 120, label: "Skyline", reached: false },
+        { x: 540, y: 320, label: "Gale Rift", reached: false },
+        { x: 810, y: 130, label: "Star Peak", reached: false },
+        { x: 1080, y: 295, label: "Golden Bay", reached: false },
+        { x: 1350, y: 140, label: "Warm Winds", reached: false },
+        { x: 1620, y: 280, label: "Palm Coast", reached: false },
+        { x: 1890, y: 165, label: "Nesting Point", reached: false },
+        { x: 2160, y: 210, label: "Grand Sanctuary", reached: false },
+      ],
+    },
   };
 
   let currentLevel = 1;
@@ -219,7 +255,7 @@
 
   function completeLevel() {
     const survivingCount = 1 + flock.filter((m) => m.alive).length;
-    const minSurvivors = currentLevel === 3 ? 2 : 1;
+    const minSurvivors = LEVELS[currentLevel].minSurvivors || (currentLevel === 3 ? 2 : 1);
 
     if (survivingCount < minSurvivors) {
       endGame(`Level ${currentLevel} requires at least ${minSurvivors} surviving birds!`);
@@ -230,7 +266,7 @@
     score += survivalBonus;
     updateHUD();
 
-    if (currentLevel < 3) {
+    if (currentLevel < 5) {
       const nextLevel = currentLevel + 1;
       if (nextLevel > unlockedLevel) {
         unlockedLevel = nextLevel;
@@ -241,7 +277,7 @@
       overlaySubtitleEl.textContent =
         nextLevel === 3
           ? `Survival bonus: +${survivalBonus} pts! Level 3 unlocked—brace for stormy skies!`
-          : `Survival bonus: +${survivalBonus} pts! Level 2 unlocked!`;
+          : `Survival bonus: +${survivalBonus} pts! Level ${nextLevel} unlocked!`;
       startBtn.textContent = `Start Level ${nextLevel}`;
       overlayEl.classList.remove("hidden");
     } else {
@@ -252,7 +288,7 @@
         bestDistanceEl.textContent = Math.floor(bestDistance);
       }
       overlayTitleEl.textContent = "Migration Complete!";
-      overlaySubtitleEl.textContent = `All 3 levels cleared with ${survivingCount} birds! Final Score: ${score} pts (+${survivalBonus} survival bonus).`;
+      overlaySubtitleEl.textContent = `All 5 levels cleared with ${survivingCount} birds! Final Score: ${score} pts (+${survivalBonus} survival bonus).`;
       startBtn.textContent = "Play Again";
       overlayEl.classList.remove("hidden");
     }
