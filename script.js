@@ -56,6 +56,7 @@
   let scrollSpeed = 220;
   let spawnTimer = 0;
   let collectibleTimer = 0;
+  let safeZoneTimer = 4.5;
   let farMountainOffset = 0;
   let midMountainOffset = 0;
   let hillOffset = 0;
@@ -91,6 +92,8 @@
   }));
   const obstacles = [];
   const collectibles = [];
+  const safeZones = [];
+  const floatingTexts = [];
   const clouds = Array.from({ length: 7 }, (_, i) => ({
     x: (WIDTH / 7) * i + Math.random() * 60,
     y: 45 + Math.random() * 170,
@@ -124,8 +127,11 @@
     scrollSpeed = 220;
     spawnTimer = 1.2;
     collectibleTimer = 1.8;
+    safeZoneTimer = 4.5;
     obstacles.length = 0;
     collectibles.length = 0;
+    safeZones.length = 0;
+    floatingTexts.length = 0;
 
     updateHUD();
   }
@@ -185,6 +191,18 @@
       x: WIDTH + 40,
       y: 70 + Math.random() * (HEIGHT - GROUND_HEIGHT - 140),
       radius: 10,
+    });
+  }
+
+  function spawnSafeZone() {
+    const height = 130;
+    const y = 60 + Math.random() * (HEIGHT - GROUND_HEIGHT - height - 40);
+    safeZones.push({
+      x: WIDTH + 60,
+      y,
+      width: 110,
+      height,
+      rewarded: false,
     });
   }
 
@@ -331,6 +349,44 @@
     if (collectibleTimer <= 0) {
       spawnCollectible();
       collectibleTimer = 1.6 + Math.random() * 1.4;
+    }
+
+    safeZoneTimer -= dt;
+    if (safeZoneTimer <= 0) {
+      spawnSafeZone();
+      safeZoneTimer = 6.5 + Math.random() * 3.5;
+    }
+
+    // Update safe migration zones
+    for (let i = safeZones.length - 1; i >= 0; i--) {
+      const zone = safeZones[i];
+      zone.x -= scrollSpeed * dt;
+
+      if (!zone.rewarded && circleRectCollide(bird.x, bird.y, bird.radius, zone.x, zone.y, zone.width, zone.height)) {
+        zone.rewarded = true;
+        bird.stamina = Math.min(bird.maxStamina, bird.stamina + 25);
+        distance += 50;
+        floatingTexts.push({
+          x: bird.x,
+          y: bird.y - 28,
+          text: "Safe Zone! +50 km & +25 Stamina",
+          life: 1.4,
+        });
+      }
+
+      if (zone.x + zone.width < -20) {
+        safeZones.splice(i, 1);
+      }
+    }
+
+    // Update floating reward texts
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 28 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        floatingTexts.splice(i, 1);
+      }
     }
 
     // Update obstacles
@@ -681,17 +737,57 @@
     ctx.restore();
   }
 
+  function drawSafeZones() {
+    for (const zone of safeZones) {
+      ctx.save();
+      ctx.fillStyle = zone.rewarded
+        ? "rgba(34, 197, 94, 0.25)"
+        : "rgba(16, 185, 129, 0.18)";
+      ctx.strokeStyle = zone.rewarded
+        ? "rgba(74, 222, 128, 0.9)"
+        : "rgba(52, 211, 153, 0.75)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(zone.x, zone.y, zone.width, zone.height, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(236, 253, 245, 0.9)";
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("SAFE ZONE", zone.x + zone.width / 2, zone.y + 20);
+      ctx.restore();
+    }
+  }
+
+  function drawFloatingTexts() {
+    for (const ft of floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, ft.life));
+      ctx.fillStyle = "#fef08a";
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.8)";
+      ctx.lineWidth = 3;
+      ctx.font = "700 14px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+  }
+
   function render() {
     drawSky();
     drawClouds();
     drawDistantLandscapes();
     drawTrees();
     drawMigrationRoute();
+    drawSafeZones();
     drawObstacles();
     drawCollectibles();
     drawGround();
     drawFlock();
     drawBird();
+    drawFloatingTexts();
   }
 
   function gameLoop(timestamp) {
