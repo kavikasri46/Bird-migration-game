@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bird Migration 2D</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-wrapper">
+    <div class="hud">
+      <div class="hud-item">Distance: <span id="distance">0</span> km</div>
+      <div class="hud-item">Best: <span id="best-distance">0</span> km</div>
+      <div class="hud-item stamina-wrapper">
+        <span>Stamina</span>
+        <div class="stamina-bar">
+          <div id="stamina-fill" class="stamina-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <canvas id="gameCanvas" width="900" height="540"></canvas>
+
+    <div id="overlay" class="overlay">
+      <div class="overlay-card">
+        <h1 id="overlay-title">Bird Migration</h1>
+        <p id="overlay-subtitle">
+          Fly south for the winter! Dodge storm clouds and peaks, collect berries for stamina, and ride warm updrafts.
+        </p>
+        <p class="controls-hint">
+          Controls: <strong>Space</strong> / <strong>W</strong> / <strong>Up Arrow</strong> or <strong>Click / Tap</strong> to flap
+        </p>
+        <button id="start-btn" type="button">Start Migration</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
