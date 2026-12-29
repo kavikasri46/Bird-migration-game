@@ -2,6 +2,7 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const levelEl = document.getElementById("level");
   const distanceEl = document.getElementById("distance");
   const bestDistanceEl = document.getElementById("best-distance");
   const flockCountEl = document.getElementById("flock-count");
@@ -18,9 +19,43 @@
   const STATE = {
     START: "start",
     PLAYING: "playing",
+    LEVEL_COMPLETE: "level_complete",
     GAMEOVER: "gameover",
   };
 
+  const LEVELS = {
+    1: {
+      targetDistance: 300,
+      baseSpeed: 220,
+      minSpawn: 0.9,
+      routeSpan: 960,
+      checkpoints: [
+        { x: 0, y: 240, label: "North Ridge", reached: false },
+        { x: 240, y: 150, label: "Cloud Pass", reached: false },
+        { x: 480, y: 290, label: "Valley Bend", reached: false },
+        { x: 720, y: 170, label: "Sunlit Peak", reached: false },
+        { x: 960, y: 250, label: "South Haven", reached: false },
+      ],
+    },
+    2: {
+      targetDistance: 750,
+      baseSpeed: 265,
+      minSpawn: 0.72,
+      routeSpan: 1440,
+      checkpoints: [
+        { x: 0, y: 260, label: "Frost Gate", reached: false },
+        { x: 205, y: 120, label: "High Gale", reached: false },
+        { x: 410, y: 330, label: "Deep Gorge", reached: false },
+        { x: 615, y: 140, label: "Storm Crest", reached: false },
+        { x: 820, y: 300, label: "Misty Crossing", reached: false },
+        { x: 1030, y: 130, label: "Eagle Spire", reached: false },
+        { x: 1235, y: 280, label: "Warm Current", reached: false },
+        { x: 1440, y: 200, label: "Winter Sanctuary", reached: false },
+      ],
+    },
+  };
+
+  let currentLevel = 1;
   let gameState = STATE.START;
   let lastTime = 0;
   let distance = 0;
@@ -64,14 +99,8 @@
   let treeOffset = 0;
   let routeOffset = 0;
 
-  const routeCheckpoints = [
-    { x: 0, y: 240, label: "North Ridge", reached: false },
-    { x: 240, y: 150, label: "Cloud Pass", reached: false },
-    { x: 480, y: 290, label: "Valley Bend", reached: false },
-    { x: 720, y: 170, label: "Sunlit Peak", reached: false },
-    { x: 960, y: 250, label: "South Haven", reached: false },
-  ];
-  const ROUTE_SPAN = 960;
+  let routeCheckpoints = LEVELS[1].checkpoints.map((cp) => ({ ...cp }));
+  let ROUTE_SPAN = LEVELS[1].routeSpan;
 
   const flockOffsets = [
     { dx: -38, dy: -26, scale: 0.78, phaseOffset: 0.25 },
@@ -104,6 +133,20 @@
     opacity: 0.55 + Math.random() * 0.3,
   }));
 
+  function loadLevel(lvl) {
+    currentLevel = lvl;
+    const cfg = LEVELS[lvl];
+    ROUTE_SPAN = cfg.routeSpan;
+    routeCheckpoints = cfg.checkpoints.map((cp) => ({ ...cp, reached: false }));
+    routeOffset = 0;
+    scrollSpeed = cfg.baseSpeed;
+    obstacles.length = 0;
+    collectibles.length = 0;
+    safeZones.length = 0;
+    bird.stamina = bird.maxStamina;
+    updateHUD();
+  }
+
   function resetGame() {
     bird.x = 160;
     bird.y = HEIGHT * 0.45;
@@ -121,28 +164,45 @@
       member.alive = true;
     }
 
-    routeOffset = 0;
-    for (const cp of routeCheckpoints) {
-      cp.reached = false;
-    }
-
     distance = 0;
-    scrollSpeed = 220;
     spawnTimer = 1.2;
     collectibleTimer = 1.8;
     safeZoneTimer = 4.5;
-    obstacles.length = 0;
-    collectibles.length = 0;
-    safeZones.length = 0;
     floatingTexts.length = 0;
-
-    updateHUD();
+    loadLevel(1);
   }
 
   function startGame() {
+    if (gameState === STATE.LEVEL_COMPLETE) {
+      loadLevel(2);
+      gameState = STATE.PLAYING;
+      overlayEl.classList.add("hidden");
+      return;
+    }
     resetGame();
     gameState = STATE.PLAYING;
     overlayEl.classList.add("hidden");
+  }
+
+  function completeLevel() {
+    if (currentLevel === 1) {
+      gameState = STATE.LEVEL_COMPLETE;
+      overlayTitleEl.textContent = "Level 1 Complete!";
+      overlaySubtitleEl.textContent = `You reached ${LEVELS[1].targetDistance} km! Ready for Level 2's longer route and tougher winds?`;
+      startBtn.textContent = "Start Level 2";
+      overlayEl.classList.remove("hidden");
+    } else {
+      gameState = STATE.GAMEOVER;
+      if (distance > bestDistance) {
+        bestDistance = distance;
+        localStorage.setItem("bird_migration_best", String(Math.floor(bestDistance)));
+        bestDistanceEl.textContent = Math.floor(bestDistance);
+      }
+      overlayTitleEl.textContent = "Migration Complete!";
+      overlaySubtitleEl.textContent = `You guided the flock to the Winter Sanctuary (${Math.floor(distance)} km)!`;
+      startBtn.textContent = "Play Again";
+      overlayEl.classList.remove("hidden");
+    }
   }
 
   function endGame(reason) {
@@ -248,6 +308,7 @@
   }
 
   function updateHUD() {
+    levelEl.textContent = currentLevel;
     distanceEl.textContent = Math.floor(distance);
     const survivingCount = 1 + flock.filter((m) => m.alive).length;
     flockCountEl.textContent = survivingCount;
@@ -272,10 +333,16 @@
     if (gameState !== STATE.PLAYING) return;
 
     // Progress distance and difficulty (bonus when guiding flock along the migration route)
+    const levelCfg = LEVELS[currentLevel];
     const onRoute = Math.abs(bird.y - getRouteYAt(bird.x)) < 38;
     const routeMultiplier = onRoute ? 1.5 : 1;
     distance += ((scrollSpeed * dt) / 25) * routeMultiplier;
-    scrollSpeed = Math.min(380, 220 + distance * 0.35);
+    scrollSpeed = Math.min(410, levelCfg.baseSpeed + distance * 0.25);
+
+    if (distance >= levelCfg.targetDistance) {
+      completeLevel();
+      return;
+    }
 
     // Smooth keyboard & touch steering
     let targetVx = 0;
@@ -352,7 +419,7 @@
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnObstacle();
-      spawnTimer = Math.max(0.85, 1.8 - distance * 0.002);
+      spawnTimer = Math.max(levelCfg.minSpawn, 1.8 - distance * 0.0018);
     }
 
     collectibleTimer -= dt;
@@ -899,7 +966,7 @@
       keys.right = true;
     } else if (e.code === "Space") {
       e.preventDefault();
-      if (gameState === STATE.START || gameState === STATE.GAMEOVER) {
+      if (gameState === STATE.START || gameState === STATE.GAMEOVER || gameState === STATE.LEVEL_COMPLETE) {
         startGame();
       } else {
         flap();
