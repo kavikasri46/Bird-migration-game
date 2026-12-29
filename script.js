@@ -21,6 +21,7 @@
     START: "start",
     PLAYING: "playing",
     LEVEL_COMPLETE: "level_complete",
+    ARRIVING: "arriving",
     GAMEOVER: "gameover",
   };
 
@@ -157,6 +158,8 @@
   let routeOffset = 0;
   let lightningAlpha = 0;
   let lightningTimer = 3.5;
+  let arrivalTimer = 0;
+  let sanctuaryX = WIDTH + 40;
 
   const raindrops = Array.from({ length: 70 }, () => ({
     x: Math.random() * WIDTH,
@@ -281,16 +284,11 @@
       startBtn.textContent = `Start Level ${nextLevel}`;
       overlayEl.classList.remove("hidden");
     } else {
-      gameState = STATE.GAMEOVER;
-      if (distance > bestDistance) {
-        bestDistance = distance;
-        localStorage.setItem("bird_migration_best", String(Math.floor(bestDistance)));
-        bestDistanceEl.textContent = Math.floor(bestDistance);
-      }
-      overlayTitleEl.textContent = "Migration Complete!";
-      overlaySubtitleEl.textContent = `All 5 levels cleared with ${survivingCount} birds! Final Score: ${score} pts (+${survivalBonus} survival bonus).`;
-      startBtn.textContent = "Play Again";
-      overlayEl.classList.remove("hidden");
+      gameState = STATE.ARRIVING;
+      arrivalTimer = 0;
+      sanctuaryX = WIDTH - 280;
+      obstacles.length = 0;
+      windZones.length = 0;
     }
   }
 
@@ -309,6 +307,44 @@
   }
 
   function flap() {
+    if (gameState === STATE.ARRIVING) {
+      arrivalTimer += dt;
+      const landingX = sanctuaryX + 140;
+      const landingY = HEIGHT - GROUND_HEIGHT - bird.radius - 4;
+      bird.x += (landingX - bird.x) * Math.min(1, 2.5 * dt);
+      bird.y += (landingY - bird.y) * Math.min(1, 2.5 * dt);
+      bird.vx = 0;
+      bird.vy = (landingY - bird.y) * 2;
+      bird.wingPhase += dt * 7;
+
+      for (let i = 0; i < flock.length; i++) {
+        const member = flock[i];
+        if (!member.alive) continue;
+        const targetX = landingX - 36 - i * 24;
+        const targetY = HEIGHT - GROUND_HEIGHT - bird.radius * member.scale - 4;
+        member.x += (targetX - member.x) * Math.min(1, 2.5 * dt);
+        member.y += (targetY - member.y) * Math.min(1, 2.5 * dt);
+        member.vy = (targetY - member.y) * 2;
+        member.wingPhase = bird.wingPhase + member.phaseOffset;
+      }
+
+      if (arrivalTimer >= 2.4) {
+        const survivingCount = 1 + flock.filter((m) => m.alive).length;
+        const survivalBonus = survivingCount * 50;
+        gameState = STATE.GAMEOVER;
+        if (distance > bestDistance) {
+          bestDistance = distance;
+          localStorage.setItem("bird_migration_best", String(Math.floor(bestDistance)));
+          bestDistanceEl.textContent = Math.floor(bestDistance);
+        }
+        overlayTitleEl.textContent = "Migration Complete!";
+        overlaySubtitleEl.textContent = `All 5 levels cleared! ${survivingCount} birds landed safely at the Grand Sanctuary. Final Score: ${score} pts (+${survivalBonus} survival bonus).`;
+        startBtn.textContent = "Play Again";
+        overlayEl.classList.remove("hidden");
+      }
+      return;
+    }
+
     if (gameState !== STATE.PLAYING) return;
     if (bird.stamina <= 0) return;
     bird.vy = bird.flapStrength;
@@ -572,6 +608,44 @@
       if (lightningAlpha > 0) {
         lightningAlpha = Math.max(0, lightningAlpha - 1.4 * dt);
       }
+    }
+
+    if (gameState === STATE.ARRIVING) {
+      arrivalTimer += dt;
+      const landingX = sanctuaryX + 140;
+      const landingY = HEIGHT - GROUND_HEIGHT - bird.radius - 4;
+      bird.x += (landingX - bird.x) * Math.min(1, 2.5 * dt);
+      bird.y += (landingY - bird.y) * Math.min(1, 2.5 * dt);
+      bird.vx = 0;
+      bird.vy = (landingY - bird.y) * 2;
+      bird.wingPhase += dt * 7;
+
+      for (let i = 0; i < flock.length; i++) {
+        const member = flock[i];
+        if (!member.alive) continue;
+        const targetX = landingX - 36 - i * 24;
+        const targetY = HEIGHT - GROUND_HEIGHT - bird.radius * member.scale - 4;
+        member.x += (targetX - member.x) * Math.min(1, 2.5 * dt);
+        member.y += (targetY - member.y) * Math.min(1, 2.5 * dt);
+        member.vy = (targetY - member.y) * 2;
+        member.wingPhase = bird.wingPhase + member.phaseOffset;
+      }
+
+      if (arrivalTimer >= 2.4) {
+        const survivingCount = 1 + flock.filter((m) => m.alive).length;
+        const survivalBonus = survivingCount * 50;
+        gameState = STATE.GAMEOVER;
+        if (distance > bestDistance) {
+          bestDistance = distance;
+          localStorage.setItem("bird_migration_best", String(Math.floor(bestDistance)));
+          bestDistanceEl.textContent = Math.floor(bestDistance);
+        }
+        overlayTitleEl.textContent = "Migration Complete!";
+        overlaySubtitleEl.textContent = `All 5 levels cleared! ${survivingCount} birds landed safely at the Grand Sanctuary. Final Score: ${score} pts (+${survivalBonus} survival bonus).`;
+        startBtn.textContent = "Play Again";
+        overlayEl.classList.remove("hidden");
+      }
+      return;
     }
 
     if (gameState !== STATE.PLAYING) return;
@@ -1373,6 +1447,27 @@
     ctx.restore();
   }
 
+  function drawSanctuary() {
+    if (gameState !== STATE.ARRIVING) return;
+    const baseY = HEIGHT - GROUND_HEIGHT;
+    ctx.save();
+    // Large safe landing meadow
+    ctx.fillStyle = "#16a34a";
+    ctx.beginPath();
+    ctx.roundRect(sanctuaryX, baseY - 22, 260, 32, 16);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.85)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef08a";
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("GRAND SANCTUARY", sanctuaryX + 130, baseY - 32);
+    ctx.restore();
+  }
+
   function render() {
     drawSky();
     drawClouds();
@@ -1386,6 +1481,7 @@
     drawObstacles();
     drawCollectibles();
     drawGround();
+    drawSanctuary();
     drawFlock();
     drawBird();
     drawFloatingTexts();
@@ -1440,6 +1536,44 @@
 
   // Pointer & mobile touch controls
   canvas.addEventListener("pointerdown", (e) => {
+    if (gameState === STATE.ARRIVING) {
+      arrivalTimer += dt;
+      const landingX = sanctuaryX + 140;
+      const landingY = HEIGHT - GROUND_HEIGHT - bird.radius - 4;
+      bird.x += (landingX - bird.x) * Math.min(1, 2.5 * dt);
+      bird.y += (landingY - bird.y) * Math.min(1, 2.5 * dt);
+      bird.vx = 0;
+      bird.vy = (landingY - bird.y) * 2;
+      bird.wingPhase += dt * 7;
+
+      for (let i = 0; i < flock.length; i++) {
+        const member = flock[i];
+        if (!member.alive) continue;
+        const targetX = landingX - 36 - i * 24;
+        const targetY = HEIGHT - GROUND_HEIGHT - bird.radius * member.scale - 4;
+        member.x += (targetX - member.x) * Math.min(1, 2.5 * dt);
+        member.y += (targetY - member.y) * Math.min(1, 2.5 * dt);
+        member.vy = (targetY - member.y) * 2;
+        member.wingPhase = bird.wingPhase + member.phaseOffset;
+      }
+
+      if (arrivalTimer >= 2.4) {
+        const survivingCount = 1 + flock.filter((m) => m.alive).length;
+        const survivalBonus = survivingCount * 50;
+        gameState = STATE.GAMEOVER;
+        if (distance > bestDistance) {
+          bestDistance = distance;
+          localStorage.setItem("bird_migration_best", String(Math.floor(bestDistance)));
+          bestDistanceEl.textContent = Math.floor(bestDistance);
+        }
+        overlayTitleEl.textContent = "Migration Complete!";
+        overlaySubtitleEl.textContent = `All 5 levels cleared! ${survivingCount} birds landed safely at the Grand Sanctuary. Final Score: ${score} pts (+${survivalBonus} survival bonus).`;
+        startBtn.textContent = "Play Again";
+        overlayEl.classList.remove("hidden");
+      }
+      return;
+    }
+
     if (gameState !== STATE.PLAYING) return;
     pointer.active = true;
     updatePointerTarget(e.clientX, e.clientY);
