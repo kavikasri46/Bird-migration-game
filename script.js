@@ -734,6 +734,7 @@
   }
 
   function drawSky() {
+    const isAlpine = currentLevel === 2;
     const isStormy = currentLevel === 3;
     const grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     if (isStormy) {
@@ -741,6 +742,11 @@
       grad.addColorStop(0.45, "#1e293b");
       grad.addColorStop(0.82, "#334155");
       grad.addColorStop(1, "#475569");
+    } else if (isAlpine) {
+      grad.addColorStop(0, "#1e3a8a");
+      grad.addColorStop(0.4, "#2563eb");
+      grad.addColorStop(0.75, "#93c5fd");
+      grad.addColorStop(1, "#fed7aa");
     } else {
       grad.addColorStop(0, "#0369a1");
       grad.addColorStop(0.45, "#38bdf8");
@@ -808,35 +814,50 @@
   }
 
   function drawDistantLandscapes() {
+    const isAlpine = currentLevel === 2;
     const isStormy = currentLevel === 3;
-    const farPeaks = [
-      [0, 55], [0.14, 125], [0.28, 80], [0.45, 155],
-      [0.62, 95], [0.78, 140], [0.92, 75], [1, 55],
-    ];
+    const farPeaks = isAlpine
+      ? [
+          [0, 60], [0.12, 185], [0.24, 95], [0.38, 225],
+          [0.52, 110], [0.68, 210], [0.84, 100], [1, 60],
+        ]
+      : [
+          [0, 55], [0.14, 125], [0.28, 80], [0.45, 155],
+          [0.62, 95], [0.78, 140], [0.92, 75], [1, 55],
+        ];
     drawMountainRange(
       farMountainOffset,
       HEIGHT - GROUND_HEIGHT,
       farPeaks,
-      isStormy ? "#334155" : "#7da2c8",
-      null
+      isStormy ? "#334155" : isAlpine ? "#64748b" : "#7da2c8",
+      isAlpine ? "rgba(248, 250, 252, 0.6)" : null
     );
 
-    const midPeaks = [
-      [0, 35], [0.12, 95], [0.26, 55], [0.4, 118],
-      [0.56, 65], [0.72, 105], [0.88, 50], [1, 35],
-    ];
+    const midPeaks = isAlpine
+      ? [
+          [0, 40], [0.14, 165], [0.28, 60], [0.44, 190],
+          [0.6, 55], [0.76, 175], [0.9, 65], [1, 40],
+        ]
+      : [
+          [0, 35], [0.12, 95], [0.26, 55], [0.4, 118],
+          [0.56, 65], [0.72, 105], [0.88, 50], [1, 35],
+        ];
     drawMountainRange(
       midMountainOffset,
       HEIGHT - GROUND_HEIGHT,
       midPeaks,
-      isStormy ? "#1e293b" : "#52799e",
-      isStormy ? "rgba(148, 163, 184, 0.25)" : "rgba(241, 245, 249, 0.55)"
+      isStormy ? "#1e293b" : isAlpine ? "#334155" : "#52799e",
+      isStormy
+        ? "rgba(148, 163, 184, 0.25)"
+        : isAlpine
+          ? "rgba(255, 255, 255, 0.9)"
+          : "rgba(241, 245, 249, 0.55)"
     );
 
-    // Rolling distant hills
+    // Rolling distant hills / alpine valleys
     for (let tile = 0; tile < 2; tile++) {
       const startX = tile * WIDTH - hillOffset;
-      ctx.fillStyle = isStormy ? "#14532d" : "#2f855a";
+      ctx.fillStyle = isStormy ? "#14532d" : isAlpine ? "#0f766e" : "#2f855a";
       ctx.beginPath();
       ctx.moveTo(startX, HEIGHT - GROUND_HEIGHT);
       ctx.quadraticCurveTo(startX + WIDTH * 0.25, HEIGHT - GROUND_HEIGHT - 55, startX + WIDTH * 0.5, HEIGHT - GROUND_HEIGHT - 18);
