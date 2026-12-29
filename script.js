@@ -155,6 +155,7 @@
   const collectibles = [];
   const safeZones = [];
   const windZones = [];
+  const passageCheckpoints = [];
   const floatingTexts = [];
   const clouds = Array.from({ length: 7 }, (_, i) => ({
     x: (WIDTH / 7) * i + Math.random() * 60,
@@ -332,6 +333,13 @@
         y: gapY + gapHeight,
         width: 76,
         height: HEIGHT - GROUND_HEIGHT - (gapY + gapHeight),
+      });
+
+      passageCheckpoints.push({
+        x: WIDTH + 60 + 38,
+        y: gapY + gapHeight * 0.5,
+        radius: 20,
+        cleared: false,
       });
     } else if (roll < 0.85) {
       const baseY = 75 + Math.random() * (HEIGHT - GROUND_HEIGHT - 190);
@@ -638,6 +646,30 @@
     if (windZoneTimer <= 0) {
       spawnWindZone();
       windZoneTimer = 5.0 + Math.random() * 3.0;
+    }
+
+    // Update passage checkpoints between mountain barriers
+    for (let i = passageCheckpoints.length - 1; i >= 0; i--) {
+      const pc = passageCheckpoints[i];
+      pc.x -= scrollSpeed * dt;
+
+      if (!pc.cleared && Math.hypot(bird.x - pc.x, bird.y - pc.y) < 34) {
+        pc.cleared = true;
+        const survivingCount = 1 + flock.filter((m) => m.alive).length;
+        const bonus = survivingCount * 15;
+        score += bonus;
+        bird.stamina = Math.min(bird.maxStamina, bird.stamina + 10);
+        floatingTexts.push({
+          x: pc.x,
+          y: pc.y - 24,
+          text: `Passage! +${bonus} pts (${survivingCount} birds)`,
+          life: 1.2,
+        });
+      }
+
+      if (pc.x + pc.radius < -20) {
+        passageCheckpoints.splice(i, 1);
+      }
     }
 
     // Update wind zones
@@ -1169,6 +1201,27 @@
     ctx.restore();
   }
 
+  function drawPassageCheckpoints() {
+    for (const pc of passageCheckpoints) {
+      ctx.save();
+      ctx.strokeStyle = pc.cleared
+        ? "rgba(74, 222, 128, 0.9)"
+        : "rgba(250, 204, 21, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pc.x, pc.y, pc.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = pc.cleared
+        ? "rgba(74, 222, 128, 0.25)"
+        : "rgba(250, 204, 21, 0.18)";
+      ctx.beginPath();
+      ctx.arc(pc.x, pc.y, pc.radius - 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function drawWindZones() {
     for (const wz of windZones) {
       ctx.save();
@@ -1249,6 +1302,7 @@
     drawTrees();
     drawStormRain();
     drawMigrationRoute();
+    drawPassageCheckpoints();
     drawWindZones();
     drawSafeZones();
     drawObstacles();
