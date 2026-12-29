@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   const levelEl = document.getElementById("level");
+  const scoreEl = document.getElementById("score");
   const distanceEl = document.getElementById("distance");
   const bestDistanceEl = document.getElementById("best-distance");
   const flockCountEl = document.getElementById("flock-count");
@@ -73,8 +74,10 @@
   };
 
   let currentLevel = 1;
+  let unlockedLevel = Number(localStorage.getItem("bird_migration_unlocked_level") || 1);
   let gameState = STATE.START;
   let lastTime = 0;
+  let score = 0;
   let distance = 0;
   let bestDistance = Number(localStorage.getItem("bird_migration_best") || 0);
   bestDistanceEl.textContent = Math.floor(bestDistance);
@@ -193,6 +196,7 @@
     }
 
     distance = 0;
+    score = 0;
     spawnTimer = 1.2;
     collectibleTimer = 1.8;
     safeZoneTimer = 4.5;
@@ -213,14 +217,30 @@
   }
 
   function completeLevel() {
+    const survivingCount = 1 + flock.filter((m) => m.alive).length;
+    const minSurvivors = currentLevel === 3 ? 2 : 1;
+
+    if (survivingCount < minSurvivors) {
+      endGame(`Level ${currentLevel} requires at least ${minSurvivors} surviving birds!`);
+      return;
+    }
+
+    const survivalBonus = survivingCount * 50;
+    score += survivalBonus;
+    updateHUD();
+
     if (currentLevel < 3) {
       const nextLevel = currentLevel + 1;
+      if (nextLevel > unlockedLevel) {
+        unlockedLevel = nextLevel;
+        localStorage.setItem("bird_migration_unlocked_level", String(unlockedLevel));
+      }
       gameState = STATE.LEVEL_COMPLETE;
       overlayTitleEl.textContent = `Level ${currentLevel} Complete!`;
       overlaySubtitleEl.textContent =
         nextLevel === 3
-          ? `You reached ${LEVELS[currentLevel].targetDistance} km! Brace yourself for Level 3's stormy skies!`
-          : `You reached ${LEVELS[currentLevel].targetDistance} km! Ready for Level 2's longer route and tougher winds?`;
+          ? `Survival bonus: +${survivalBonus} pts! Level 3 unlocked—brace for stormy skies!`
+          : `Survival bonus: +${survivalBonus} pts! Level 2 unlocked!`;
       startBtn.textContent = `Start Level ${nextLevel}`;
       overlayEl.classList.remove("hidden");
     } else {
@@ -231,7 +251,7 @@
         bestDistanceEl.textContent = Math.floor(bestDistance);
       }
       overlayTitleEl.textContent = "Migration Complete!";
-      overlaySubtitleEl.textContent = `You guided the flock to the Winter Sanctuary (${Math.floor(distance)} km)!`;
+      overlaySubtitleEl.textContent = `All 3 levels cleared with ${survivingCount} birds! Final Score: ${score} pts (+${survivalBonus} survival bonus).`;
       startBtn.textContent = "Play Again";
       overlayEl.classList.remove("hidden");
     }
@@ -397,6 +417,7 @@
 
   function updateHUD() {
     levelEl.textContent = currentLevel;
+    scoreEl.textContent = score;
     distanceEl.textContent = Math.floor(distance);
     const survivingCount = 1 + flock.filter((m) => m.alive).length;
     flockCountEl.textContent = survivingCount;
@@ -523,8 +544,15 @@
     for (let tile = 0; tile < 2; tile++) {
       for (const cp of routeCheckpoints) {
         const screenX = tile * ROUTE_SPAN + cp.x - routeOffset;
-        if (Math.hypot(bird.x - screenX, bird.y - cp.y) < 36) {
+        if (!cp.reached && Math.hypot(bird.x - screenX, bird.y - cp.y) < 36) {
           cp.reached = true;
+          score += 25;
+          floatingTexts.push({
+            x: bird.x,
+            y: bird.y - 24,
+            text: "+25 pts",
+            life: 1.0,
+          });
         }
       }
     }
