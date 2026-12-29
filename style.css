@@ -28,18 +28,33 @@ body {
 
 .hud {
   position: absolute;
-  top: 12px;
-  left: 16px;
-  right: 16px;
+  top: 10px;
+  left: 12px;
+  right: 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px;
   pointer-events: none;
   z-index: 2;
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.hud-btn {
+  pointer-events: auto;
+  margin-top: 0;
+  padding: 5px 12px;
+  font-size: 0.8rem;
+  background: rgba(15, 23, 42, 0.65);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.hud-btn:hover {
+  background: rgba(30, 41, 59, 0.9);
 }
 
 .hud-item {

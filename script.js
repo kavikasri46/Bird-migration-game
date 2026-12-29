@@ -4,10 +4,13 @@
 
   const levelEl = document.getElementById("level");
   const scoreEl = document.getElementById("score");
+  const timerEl = document.getElementById("timer");
+  const checkpointsEl = document.getElementById("checkpoints");
   const distanceEl = document.getElementById("distance");
   const bestDistanceEl = document.getElementById("best-distance");
   const flockCountEl = document.getElementById("flock-count");
   const staminaFillEl = document.getElementById("stamina-fill");
+  const pauseBtn = document.getElementById("pause-btn");
   const overlayEl = document.getElementById("overlay");
   const overlayTitleEl = document.getElementById("overlay-title");
   const overlaySubtitleEl = document.getElementById("overlay-subtitle");
@@ -20,6 +23,7 @@
   const STATE = {
     START: "start",
     PLAYING: "playing",
+    PAUSED: "paused",
     LEVEL_COMPLETE: "level_complete",
     ARRIVING: "arriving",
     GAMEOVER: "gameover",
@@ -115,6 +119,7 @@
   let gameState = STATE.START;
   let lastTime = 0;
   let score = 0;
+  let elapsedTime = 0;
   let distance = 0;
   let bestDistance = Number(localStorage.getItem("bird_migration_best") || 0);
   bestDistanceEl.textContent = Math.floor(bestDistance);
@@ -237,6 +242,7 @@
 
     distance = 0;
     score = 0;
+    elapsedTime = 0;
     spawnTimer = 1.2;
     collectibleTimer = 1.8;
     safeZoneTimer = 4.5;
@@ -245,6 +251,12 @@
   }
 
   function startGame() {
+    if (gameState === STATE.PAUSED) {
+      gameState = STATE.PLAYING;
+      overlayEl.classList.add("hidden");
+      pauseBtn.textContent = "Pause";
+      return;
+    }
     if (gameState === STATE.LEVEL_COMPLETE) {
       loadLevel(currentLevel + 1);
       gameState = STATE.PLAYING;
@@ -253,7 +265,21 @@
     }
     resetGame();
     gameState = STATE.PLAYING;
+    pauseBtn.textContent = "Pause";
     overlayEl.classList.add("hidden");
+  }
+
+  function togglePause() {
+    if (gameState === STATE.PLAYING) {
+      gameState = STATE.PAUSED;
+      overlayTitleEl.textContent = "Game Paused";
+      overlaySubtitleEl.textContent = `Level ${currentLevel} • Score: ${score} pts • Take a breather before continuing.`;
+      startBtn.textContent = "Resume";
+      pauseBtn.textContent = "Resume";
+      overlayEl.classList.remove("hidden");
+    } else if (gameState === STATE.PAUSED) {
+      startGame();
+    }
   }
 
   function completeLevel() {
@@ -346,6 +372,8 @@
     }
 
     if (gameState !== STATE.PLAYING) return;
+
+    elapsedTime += dt;
     if (bird.stamina <= 0) return;
     bird.vy = bird.flapStrength;
     bird.wingPhase = 0;
@@ -567,6 +595,11 @@
   function updateHUD() {
     levelEl.textContent = currentLevel;
     scoreEl.textContent = score;
+    const mins = String(Math.floor(elapsedTime / 60)).padStart(2, "0");
+    const secs = String(Math.floor(elapsedTime % 60)).padStart(2, "0");
+    timerEl.textContent = `${mins}:${secs}`;
+    const reachedCps = routeCheckpoints.filter((cp) => cp.reached).length;
+    checkpointsEl.textContent = `${reachedCps}/${routeCheckpoints.length}`;
     distanceEl.textContent = Math.floor(distance);
     const survivingCount = 1 + flock.filter((m) => m.alive).length;
     flockCountEl.textContent = survivingCount;
@@ -649,6 +682,8 @@
     }
 
     if (gameState !== STATE.PLAYING) return;
+
+    elapsedTime += dt;
 
     // Progress distance and difficulty (bonus when guiding flock along the migration route)
     const levelCfg = LEVELS[currentLevel];
@@ -1517,9 +1552,12 @@
     } else if (e.code === "ArrowRight" || e.code === "KeyD") {
       e.preventDefault();
       keys.right = true;
+    } else if (e.code === "KeyP" || e.code === "Escape") {
+      e.preventDefault();
+      togglePause();
     } else if (e.code === "Space") {
       e.preventDefault();
-      if (gameState === STATE.START || gameState === STATE.GAMEOVER || gameState === STATE.LEVEL_COMPLETE) {
+      if (gameState === STATE.START || gameState === STATE.GAMEOVER || gameState === STATE.LEVEL_COMPLETE || gameState === STATE.PAUSED) {
         startGame();
       } else {
         flap();
@@ -1575,6 +1613,8 @@
     }
 
     if (gameState !== STATE.PLAYING) return;
+
+    elapsedTime += dt;
     pointer.active = true;
     updatePointerTarget(e.clientX, e.clientY);
     flap();
@@ -1594,6 +1634,7 @@
   });
 
   startBtn.addEventListener("click", startGame);
+  pauseBtn.addEventListener("click", togglePause);
 
   requestAnimationFrame(gameLoop);
 })();

@@ -13,15 +13,18 @@
     <div class="hud">
       <div class="hud-item">Level: <span id="level">1</span></div>
       <div class="hud-item">Score: <span id="score">0</span></div>
+      <div class="hud-item">Time: <span id="timer">00:00</span></div>
+      <div class="hud-item">Flock: <span id="flock-count">6</span>/6</div>
+      <div class="hud-item">Checkpoints: <span id="checkpoints">0/5</span></div>
       <div class="hud-item">Distance: <span id="distance">0</span> km</div>
       <div class="hud-item">Best: <span id="best-distance">0</span> km</div>
-      <div class="hud-item">Flock: <span id="flock-count">6</span>/6</div>
       <div class="hud-item stamina-wrapper">
         <span>Stamina</span>
         <div class="stamina-bar">
           <div id="stamina-fill" class="stamina-fill"></div>
         </div>
       </div>
+      <button id="pause-btn" class="hud-btn" type="button">Pause</button>
     </div>
 
     <canvas id="gameCanvas" width="900" height="540"></canvas>
